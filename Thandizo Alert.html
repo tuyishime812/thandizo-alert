@@ -1,0 +1,155 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Thandizo Alert</title>
+<meta name="claude:search" content="A phone-style prototype of a community safety app with SOS, ambulance, taxi and breakdown requests, a USSD menu and a police area. It uses sample data and sends nothing.">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#dfe6ee;--app:#f5f7fa;--card:#fff;--ink:#0d1b2a;--mute:#607084;--line:#e3e9f0;--blue:#1259c3;--navy:#0b1f3a;--red:#d92d20;--green:#12805c;--amber:#b86e00;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#050b12;--app:#0b1521;--card:#132235;--ink:#ecf2f9;--mute:#97a8bc;--line:#233750;--blue:#4c8fee;--navy:#10294b;--red:#e5433a;--green:#45bd93;--amber:#eea63a}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#050b12;--app:#0b1521;--card:#132235;--ink:#ecf2f9;--mute:#97a8bc;--line:#233750;--blue:#4c8fee;--navy:#10294b;--red:#e5433a;--green:#45bd93;--amber:#eea63a}
+*{box-sizing:border-box}html,body{height:100%}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Manrope,system-ui,sans-serif}
+#app{max-width:420px;height:100%;margin:auto;background:var(--app);display:flex;flex-direction:column}
+header{background:var(--navy);color:#fff;padding:18px 20px;border-radius:0 0 24px 24px}header h1{margin:0;font-size:21px}header small{opacity:.75}
+main{flex:1;overflow:auto;padding:16px}h2{font-size:15px;margin:18px 0 8px}
+button,input,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px;width:100%;margin-top:8px}
+button{cursor:pointer;font-weight:600}.p{background:var(--blue);border-color:var(--blue);color:#fff}:focus-visible{outline:3px solid var(--amber)}
+.c{background:var(--card);border-radius:18px;padding:16px;margin-bottom:10px;box-shadow:0 2px 10px #0b1f3a12}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.g button{margin:0;padding:16px 10px}.g svg{display:block;margin:0 auto 8px;color:var(--blue)}
+.sos{background:var(--red);border:0;color:#fff;border-radius:22px;padding:22px;font-size:26px;font-weight:800;margin:0 0 14px;box-shadow:0 8px 24px #d92d2055}.sos small{display:block;font-size:13px;font-weight:400}
+nav{display:flex;background:var(--card);border-top:1px solid var(--line)}nav button{border:0;margin:0;border-radius:0;font-size:12px;color:var(--mute);background:none;padding:8px}nav button.on{color:var(--blue)}nav svg{display:block;margin:auto}
+.m{color:var(--mute)}.tag{float:right;font-weight:800;font-size:12px}pre{white-space:pre-wrap;min-height:120px}
+#msg{margin:8px 16px;background:var(--green);color:#fff}
+.hero{background:linear-gradient(120deg,var(--navy),#1259c3,var(--navy));background-size:220%;color:#fff;animation:flow 8s ease infinite alternate}
+.live{display:inline-block;width:9px;height:9px;border-radius:50%;background:#4ade80;margin-right:8px;animation:pulse 1.6s infinite}
+.stat b{display:block;font-size:30px}.bar2{height:9px;border-radius:5px;background:var(--blue);animation:grow 1s ease both}
+main>*{animation:up .4s ease both}
+@keyframes flow{to{background-position:100%}}@keyframes pulse{50%{box-shadow:0 0 0 7px #4ade8030}}@keyframes grow{from{width:0}}@keyframes up{from{opacity:0;transform:translateY(12px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+header{background:linear-gradient(135deg,var(--navy),#1259c3);box-shadow:0 6px 18px #0b1f3a33}
+.g button{border:0;box-shadow:0 3px 12px #0b1f3a18;transition:transform .2s}.g button:hover{transform:translateY(-3px)}
+.g svg{box-sizing:content-box;padding:10px;border-radius:14px;background:color-mix(in srgb,var(--blue) 14%,transparent)}
+button:active{transform:scale(.97)}.sos{animation:ring 2s infinite}@keyframes ring{50%{box-shadow:0 0 0 10px #d92d2025}}
+nav button.on{box-shadow:inset 0 3px var(--blue)}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(min-width:700px){#app{max-width:760px}main{padding:24px}.g{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}header{padding:22px 28px}}
+@media(min-width:1000px){#app{max-width:none;display:grid;grid-template-columns:230px minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr)}header,#msg,main{grid-column:2;min-width:0}header{grid-row:1;border-radius:0}#msg{grid-row:2}main{grid-row:3;padding:28px}main>*{width:100%;max-width:920px;margin-left:auto;margin-right:auto}nav{grid-column:1;grid-row:1/4;flex-direction:column;justify-content:flex-start;gap:4px;padding:20px 12px;border-top:0;border-right:1px solid var(--line)}nav button{display:flex;gap:12px;align-items:center;font-size:15px;padding:13px;border-radius:12px}nav svg{margin:0}nav button.on{box-shadow:none;background:color-mix(in srgb,var(--blue) 14%,transparent)}#app:has(nav:empty){display:flex;max-width:520px}#app:has(nav:empty) nav{display:none}}
+</style></head><body><div id="app"><header><h1 id="t"></h1><small id="s"></small></header><div id="msg" class="c" role="status" hidden></div><main id="v"></main><nav id="n"></nav></div>
+<script>
+const $=q=>document.querySelector(q),areas=['Area 23','Area 25','Kawale','City Centre','Old Town'];
+const I={home:'M3 11l9-8 9 8v10h-6v-6H9v6H3z',map:'M12 22s7-6.5 7-12a7 7 0 10-14 0c0 5.5 7 12 7 12zM12 12a2 2 0 100-4 2 2 0 000 4',bell:'M6 9a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4',user:'M12 12a4 4 0 100-8 4 4 0 000 8M4 21c0-5 16-5 16 0',plus:'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z',car:'M5 16h14v-4l-2-5H7l-2 5zM7 16v3M17 16v3M5 12h14',tool:'M14 7a4 4 0 015-4l-3 3 2 2 3-3a4 4 0 01-5 5l-8 9-3-3 9-8z',phone:'M7 2h10v20H7zM11 18h2',shield:'M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6z',file:'M6 3h9l4 4v14H6zM9 12h7M9 16h7'};
+const ic=n=>`<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="${I[n]}"/></svg>`;
+let user=null,cur='Home',alerts=[{t:'Police',p:'Kawale',s:'New',mine:0}],recs=[{n:'Sample Person',c:'TA-0001',o:'Theft (alleged)'}],step='';
+const tile=(i,l,f)=>`<button onclick="${f}">${ic(i)}${l}</button>`;
+const areaSel=`<label>Your location<select id="pl">${areas.map(a=>`<option>${a}`).join('')}</select></label><button onclick="gps()">Use my GPS</button><p id="gp" class="m"></p>`;
+function say(t){const m=$('#msg');m.textContent=t;m.hidden=false;setTimeout(()=>m.hidden=true,4000)}
+function gps(){const o=$('#gp'),no=()=>o.textContent='GPS unavailable. Choose your area.';if(!navigator.geolocation)return no();navigator.geolocation.getCurrentPosition(p=>o.textContent=p.coords.latitude.toFixed(4)+', '+p.coords.longitude.toFixed(4),no)}
+function send(t,p){alerts.unshift({t,p:p||$('#pl').value,s:'New',mine:1});go('Alerts');say('Demo: '+t+' request recorded. Nothing was sent.')}
+function ask(t){go('Request',t)}
+function login(r){user={r,n:$('#nm').value.trim()||(r=='police'?'Admin':'Friend')};go(r=='police'?'Department':'Home')}
+function list(a){return a.length?a.map(x=>`<div class="c"><span class="tag" style="color:var(--${x.s=='New'?'amber':'green'})">${x.s}</span><b>${x.t}</b><div class="m">${x.p}</div>${user.r=='police'&&x.s=='New'?`<button class="p" onclick="alerts[${alerts.indexOf(x)}].s='Dispatched';go(cur)">Dispatch team</button>`:''}</div>`).join(''):'<div class="c m">Nothing here yet.</div>'}
+function find(){const q=$('#q').value.trim().toLowerCase(),r=q?recs.filter(r=>r.n.toLowerCase().includes(q)):[];$('#res').innerHTML=r.length?r.map(r=>`<div class="c"><b></b><div class="m">${r.c}</div><div></div></div>`).join(''):'<p class="m">No record found.</p>';[...$('#res').querySelectorAll('.c')].forEach((e,i)=>{e.children[0].textContent=r[i].n;e.children[2].textContent=r[i].o+'. Not a conviction. Family details restricted.'})}
+function save(){const n=$('#f0').value.trim(),c=$('#f1').value.trim();if(!n||!c)return say('Enter the name and case number.');recs.push({n,c,o:$('#f2').value.replace(/</g,'')||'Offence not stated'});go('Records');say('Record saved for this session, pending supervisor approval.')}
+function dial(){const k=$('#key').value.trim(),o=$('#scr');$('#key').value='';if(!step){step=['Police','Ambulance','Taxi','Breakdown'][k-1]||'';if(step)o.textContent='Where are you?\n'+areas.map((a,i)=>i+1+'. '+a).join('\n')}else if(areas[k-1]){alerts.unshift({t:step,p:areas[k-1],s:'New',mine:1});o.textContent=step+' request recorded (demo).';step=''}}
+const V={
+Login:()=>`<div class="c"><h2>Welcome</h2><input id="nm" placeholder="Your name" aria-label="Your name"><input placeholder="Phone number" aria-label="Phone number" type="tel"><button class="p" onclick="login('citizen')">Continue as citizen</button><button onclick="login('police')">Continue as admin</button><p class="m">Demo sign-in. No password or code is checked.</p></div>`,
+Home:()=>`<button class="sos" onclick="ask('Police')">SOS<small>Tap to get police and security help</small></button><div class="g">${tile('plus','Ambulance',"ask('Ambulance')")}${tile('shield','Security',"ask('Security')")}${tile('car','Book taxi',"ask('Taxi')")}${tile('tool','Car breakdown',"ask('Breakdown')")}${tile('map','Safe places',"go('Safety')")}${tile('phone','USSD menu',"go('USSD')")}</div>`,
+Request:t=>`<div class="c"><h2>${t} request</h2>${areaSel}${t=='Taxi'?'<input placeholder="Destination" aria-label="Destination">':t=='Breakdown'?'<select aria-label="Problem"><option>Flat tyre<option>Battery<option>Engine<option>Fuel<option>Towing</select>':''}<button class="p" onclick="send('${t}')">Send request</button><button onclick="go('Home')">Cancel</button></div>`,
+Safety:()=>[['Area 23','High',18,'Theft, 18:00–22:00','red'],['Kawale','Medium',11,'Night break-ins','amber'],['City Centre','Medium',6,'Phone snatching','amber'],['Area 25','Low',2,'Few reports','green']].map(a=>`<div class="c"><span class="tag" style="color:var(--${a[4]})">${a[1]} risk</span><b>${a[0]}</b><div class="m">${a[2]} reports this month. ${a[3]}</div></div>`).join('')+'<p class="m">Sample forecast of places and times, not people.</p>',
+USSD:()=>(step='',`<div class="c"><pre id="scr">Thandizo Alert\n1. Police\n2. Ambulance\n3. Taxi\n4. Breakdown</pre><input id="key" inputmode="numeric" aria-label="Reply"><button class="p" onclick="dial()">Send</button></div>`),
+Alerts:()=>list(user.r=='police'?alerts:alerts.filter(a=>a.mine)),
+Dashboard:()=>`<div class="g"><div class="c">Open alerts<h1>${alerts.filter(a=>a.s=='New').length}</h1></div><div class="c">Records<h1>${recs.length}</h1></div></div><h2>Live alerts</h2>${list(alerts)}`,
+Records:()=>`<div class="c"><input id="q" placeholder="Search by name" aria-label="Name"><button class="p" onclick="find()">Search</button><label>Search by photo<input type="file" accept="image/*" onchange="say('Demo: face matching is not connected.')"></label></div><div id="res"></div><button onclick="go('Register')">Register new record</button>`,
+Register:()=>`<div class="c">${['Full name','Case number','Offence','Home village','Place of birth','Current residence','Parents or guardians','Relative name','Relative phone'].map((f,i)=>`<input id="f${i}" placeholder="${f}" aria-label="${f}">`).join('')}<label>Booking photo<input type="file" accept="image/*"></label><button class="p" onclick="save()">Save record</button></div>`,
+Profile:()=>`<div class="c"><b id="who"></b><div class="m">${user.r=='police'?user.dep+' admin':'Citizen'}</div><button onclick="user=null;go('Login')">Sign out</button></div>`};
+function go(k,a){cur=k;$('#msg').hidden=true;$('#t').textContent=k=='Login'?'Thandizo Alert':k=='Home'?'Moni, '+user.n:k;$('#s').textContent='Prototype · sample data · not for real emergencies';$('#v').innerHTML=V[k](a);if(k=='Profile')$('#who').textContent=user.n;
+const tabs=!user||k=='Department'?[]:user.r=='police'?[['Dashboard','home'],user.dep=='Police'?['Records','file']:['Notices','bell'],['Profile','user']]:[['Home','home'],['Safety','map'],['Alerts','bell'],['Profile','user']];
+$('#n').innerHTML=tabs.map(t=>`<button class="${t[0]==k?'on':''}" onclick="go('${t[0]}')">${ic(t[1])}${t[0]}</button>`).join('')}
+
+const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+let contacts=[],reports=[{k:'Theft',p:'Area 23',d:'Phone taken near the market'}],notices=['Sample notice: night patrols increased in Kawale.'];
+const pick=(id,a,l)=>`<select id="${id}" aria-label="${l}">${a.map(x=>`<option>${x}`).join('')}</select>`;
+const kinds=['Theft','Break-in','Assault','Suspicious activity','Missing person'];
+function report(){const d=$('#rd').value.trim();if(!d)return say('Describe what happened.');reports.unshift({k:$('#rk').value,p:$('#rp').value,d});go('Home');say('Demo: report saved for police review.')}
+function addContact(){const n=$('#cn').value.trim(),p=$('#cp').value.trim();if(!n||!p)return say('Enter a name and phone number.');contacts.push({n,p});go('Contacts')}
+function post(){const t=$('#nt').value.trim();if(!t)return;notices.unshift(t);go('Notices');say('Demo: notice posted in the app.')}
+function theme(){const r=document.documentElement,d=r.dataset.theme?r.dataset.theme=='dark':matchMedia('(prefers-color-scheme:dark)').matches;r.dataset.theme=d?'light':'dark'}
+function step2(i){const a=alerts[i];a.s=a.s=='New'?'Dispatched':'Resolved';go(cur)}
+V.Report=()=>`<div class="c">${pick('rk',kinds,'Type')}${pick('rp',areas,'Area')}<input id="rd" placeholder="What happened?" aria-label="What happened"><label>Photo evidence<input type="file" accept="image/*"></label><button class="p" onclick="report()">Submit report</button></div>`;
+V.Contacts=()=>`<div class="c"><input id="cn" placeholder="Contact name" aria-label="Contact name"><input id="cp" type="tel" placeholder="Phone number" aria-label="Phone number"><button class="p" onclick="addContact()">Add trusted contact</button></div>`+contacts.map(c=>`<div class="c"><b>${esc(c.n)}</b><div class="m">${esc(c.p)}</div></div>`).join('');
+V.Notices=()=>(user.r=='police'?'<div class="c"><input id="nt" placeholder="Message to the community" aria-label="Notice"><button class="p" onclick="post()">Post notice</button></div>':'')+notices.map(n=>`<div class="c">${esc(n)}</div>`).join('');
+V.Statistics=()=>`<div class="c"><h2>Reports by type</h2>${kinds.map(k=>{const n=reports.filter(r=>r.k==k).length;return`<div>${k}: ${n}<div style="height:8px;border-radius:4px;background:var(--blue);width:${n/reports.length*100}%"></div></div>`}).join('')}</div>`+reports.map(r=>`<div class="c"><b>${r.k}, ${r.p}</b><div class="m">${esc(r.d)}</div></div>`).join('');
+list=a=>a.length?a.map(x=>{const n={New:1,Dispatched:2,Resolved:3}[x.s];return`<div class="c"><span class="tag">${x.s}</span><b>${x.t}</b><div class="m">${x.p}</div><progress max="3" value="${n}" style="width:100%" aria-label="Progress"></progress>${user.r=='police'&&n<3?`<button class="p" onclick="step2(${alerts.indexOf(x)})">${n==1?'Dispatch team':'Mark resolved'}</button>`:''}</div>`}).join(''):'<div class="c m">Nothing here yet.</div>';
+const h=V.Home,d=V.Dashboard,pr=V.Profile;
+V.Home=()=>h()+`<h2>More</h2><div class="g">${tile('plus','Fire',"ask('Fire')")}${tile('file','Report incident',"go('Report')")}${tile('user','Trusted contacts',"go('Contacts')")}${tile('bell','Notices',"go('Notices')")}</div>`;
+V.Dashboard=()=>`<div class="g">${tile('bell','Post notice',"go('Notices')")}${tile('file','Statistics',"go('Statistics')")}</div>`+d();
+V.Profile=()=>pr()+'<button onclick="theme()">Switch light or dark</button>';
+
+const deps={Police:['Police','Security'],Hospital:['Ambulance'],'Fire and rescue':['Fire'],'Transport support':['Taxi','Breakdown']};
+function pickDep(d){user.dep=d;go('Dashboard')}
+V.Department=()=>`<h2>Choose your department</h2><div class="g">${tile('shield','Police',"pickDep('Police')")}${tile('plus','Hospital',"pickDep('Hospital')")}${tile('bell','Fire and rescue',"pickDep('Fire and rescue')")}${tile('car','Transport support',"pickDep('Transport support')")}</div>`;
+function count(){document.querySelectorAll('[data-n]').forEach(e=>{const n=+e.dataset.n,t0=performance.now(),f=t=>{const k=Math.min((t-t0)/700,1);e.textContent=Math.round(n*k);if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
+V.Dashboard=()=>{const mine=alerts.filter(a=>deps[user.dep].includes(a.t)),c=x=>mine.filter(a=>a.s==x).length;setTimeout(count);
+return`<div class="c hero"><span class="live"></span>Live demo view<h2>${user.dep} control room</h2></div><div class="g">${['New','Dispatched','Resolved'].map(x=>`<div class="c stat">${x}<b data-n="${c(x)}">0</b></div>`).join('')}<div class="c stat">Total<b data-n="${mine.length}">0</b></div></div><div class="c"><h2>Response progress</h2>${['New','Dispatched','Resolved'].map(x=>`<div>${x}<div class="bar2" style="width:${mine.length?c(x)/mine.length*100:0}%"></div></div>`).join('')}</div>${user.dep=='Police'?`<div class="g">${tile('bell','Post notice',"go('Notices')")}${tile('file','Statistics',"go('Statistics')")}</div>`:''}<h2>Incoming requests</h2>${list(mine)}`};
+
+let seq=1000;const stamp=a=>{if(!a.id){a.id='TA-'+(++seq);a.at=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})}return a};
+send=(t,p)=>{const note=$('#note')?$('#note').value.trim():'',place=p||$('#pl').value,dup=alerts.find(a=>a.mine&&a.t==t&&a.p==place&&a.s=='New');
+if(!dup)alerts.unshift(stamp({t,p:place,s:'New',mine:1,note}));go('Alerts');say(dup?'You already have an open request for this.':'Demo: request '+alerts[0].id+' recorded. Nothing was sent.')};
+function cancel(i){alerts[i].s='Cancelled';go(cur)}
+const rq=V.Request;V.Request=t=>rq(t).replace('<button class="p"','<input id="note" placeholder="Extra details (optional)" aria-label="Extra details"><button class="p"');
+list=a=>a.length?a.map(x=>{stamp(x);const i=alerts.indexOf(x),n={New:1,Dispatched:2,Resolved:3,Cancelled:0}[x.s];return`<div class="c"><span class="tag">${x.s}</span><b>${x.t}</b><div class="m">${x.id} · ${x.p} · ${x.at}</div>${x.note?`<div>${esc(x.note)}</div>`:''}<progress max="3" value="${n}" style="width:100%" aria-label="Progress"></progress>${user.r=='police'&&(n==1||n==2)?`<button class="p" onclick="step2(${i})">${n==1?'Dispatch team':'Mark resolved'}</button>`:''}${user.r!='police'&&n==1?`<button onclick="cancel(${i})">Cancel request</button>`:''}</div>`}).join(''):'<div class="c m">Nothing here yet.</div>';
+
+deps.Administrator=['Police','Security','Ambulance','Fire','Taxi','Breakdown'];
+let users=[{n:'Officer A (sample)',d:'Police',on:1},{n:'Nurse B (sample)',d:'Hospital',on:1}],cfg={'Community alerts':1,'USSD service':1,'Photo search':0};
+const prov={Ambulance:['Nearest hospital','Sample Central Hospital','Sample Area Clinic'],Taxi:['Nearest driver','Sample driver: saloon','Sample driver: minibus'],Breakdown:['Nearest mechanic','Sample mechanic','Sample tow truck']};
+const rq2=V.Request;V.Request=t=>prov[t]?rq2(t).replace('<input id="note"',pick('pv',prov[t],'Provider')+'<input id="note"'):rq2(t);
+const send2=send;send=(t,p)=>{const v=$('#pv')?$('#pv').value:'';send2(t,p);if(v)alerts[0].note=[v,alerts[0].note].filter(Boolean).join('. ');go('Alerts')};
+const ls=list;list=a=>ls(a)+a.filter(x=>x.mine&&x.s=='Dispatched').map(x=>`<div class="c"><b>${x.id}: team on the way</b><div style="position:relative;height:30px;border-bottom:3px dashed var(--line)"><span style="position:absolute;animation:drive 6s linear infinite">🚐</span></div><div class="m">Simulated tracking, not a real position.</div></div>`).join('');
+document.head.insertAdjacentHTML('beforeend','<style>@keyframes drive{from{left:0}to{left:92%}}</style>');
+function verify(i){reports[i].v=1;go('Statistics')}
+const stats=V.Statistics;V.Statistics=()=>`<div class="c"><h2>6-month trend (sample)</h2><div style="display:flex;gap:6px;align-items:end;height:90px">${[22,28,25,31,35,37].map((n,i)=>`<div style="flex:1;text-align:center;font-size:11px"><div style="height:${n*1.8}px;background:var(--blue);border-radius:5px"></div>${['Jul','Aug','Sep','Oct','Nov','Dec'][i]}</div>`).join('')}</div></div>`+stats()+reports.map((r,i)=>r.v?`<div class="c">✓ Verified: ${r.k}, ${r.p}</div>`:`<button onclick="verify(${i})">Verify report: ${r.k}, ${r.p}</button>`).join('');
+const rec=V.Records;V.Records=()=>rec()+'<div class="c"><h2>Case history: TA-0001 (fictional)</h2><p>1. Complaint received<br>2. Statement taken<br>3. Under investigation<br>4. Awaiting court</p></div>';
+function addUser(){const n=$('#un').value.trim();if(!n)return say('Enter a name.');users.push({n,d:$('#ud').value,on:1});go('Dashboard')}
+function tog(i){users[i].on^=1;go('Dashboard')}
+function set(k){cfg[k]^=1;go('Dashboard')}
+const dash=V.Dashboard;V.Dashboard=()=>dash()+(user.dep=='Administrator'?`<h2>Users</h2>${users.map((u,i)=>`<div class="c"><b>${esc(u.n)}</b><div class="m">${u.d} · ${u.on?'Active':'Suspended'}</div><button onclick="tog(${i})">${u.on?'Suspend':'Restore'}</button></div>`).join('')}<div class="c"><input id="un" placeholder="Staff name" aria-label="Staff name">${pick('ud',['Police','Hospital','Fire and rescue','Transport support'],'Department')}<button class="p" onclick="addUser()">Add user</button></div><h2>System settings (demo)</h2>${Object.keys(cfg).map(k=>`<button onclick="set('${k}')">${k}: ${cfg[k]?'On':'Off'}</button>`).join('')}`:'');
+const dp=V.Department;V.Department=()=>dp().replace(/<\/div>$/,tile('user','Administrator',"pickDep('Administrator')")+'</div>');
+
+let audit=[];const track=w=>audit.unshift(new Date().toLocaleTimeString()+' · '+user.dep+': '+w);
+const stat=['Suspect','Person of interest','Arrested','Convicted','Acquitted'];
+const fields=['Full name','Case reference','Reported offence','Other names','Gender','Date of birth','Place of birth','National ID (if lawful)','Village','Traditional authority','District','Current residence','Father name','Father phone','Mother name','Mother phone','Relative names and phones','Next of kin','Relationship','Date of incident','Incident location','Investigating officer','Court outcome'];
+V.Register=()=>`<div class="c">${pick('st',stat,'Legal status')}${fields.map((f,i)=>`<input id="f${i}" placeholder="${f}" aria-label="${f}">`).join('')}<label>Station photograph<input type="file" accept="image/*"></label><p class="m">Family details are confidential. Relatives are not suspects.</p><button class="p" onclick="save()">Save record</button></div>`;
+const sv=save;save=()=>{const st=$('#st').value,n=recs.length;sv();if(recs.length>n){recs[n].st=st;track('registered '+recs[n].c)}};
+find=()=>{const q=$('#q').value.trim().toLowerCase(),r=q?recs.filter(r=>(r.n+' '+r.c).toLowerCase().includes(q)):[];track('searched "'+q+'"');$('#res').innerHTML=r.map(r=>`<div class="c"><b>${esc(r.n)}</b><div class="m">${esc(r.c)} · ${r.st||'Suspect'}</div>${esc(r.o)}</div>`).join('')||'<p class="m">No record found.</p>'};
+const rq3=V.Request;V.Request=t=>t=='Police'?rq3(t).replace('<input id="note"',pick('cat',['Threat or attack','Robbery','Break-in','Accident','Other'],'Category')+'<input id="lm" placeholder="Nearest landmark" aria-label="Landmark"><input id="note"'):rq3(t);
+const send3=send;send=(t,p)=>{const x=[$('#cat'),$('#lm')].map(e=>e?e.value.trim():'').filter(Boolean).join(', ');send3(t,p);if(x){alerts[0].note=[x,alerts[0].note].filter(Boolean).join('. ');go('Alerts')}};
+const menu=['Emergency SOS','Report a crime','Ambulance','Find police station','Hire a taxi','Roadside help','Check area safety','Emergency contacts'];
+V.USSD=()=>(step='',`<div class="c"><pre id="scr">THANDIZO ALERT\n${menu.map((m,i)=>i+1+'. '+m).join('\n')}</pre><input id="key" inputmode="numeric" aria-label="Reply"><button class="p" onclick="dial()">Send</button></div>`);
+dial=()=>{const k=+$('#key').value,o=$('#scr');$('#key').value='';if(!step){if(!menu[k-1])return;step=menu[k-1];o.textContent=step+'\nChoose area:\n'+areas.map((a,i)=>i+1+'. '+a).join('\n')}else if(areas[k-1]){const a=areas[k-1],type={'Emergency SOS':'Police',Ambulance:'Ambulance','Hire a taxi':'Taxi','Roadside help':'Breakdown'}[step];if(type){alerts.unshift({t:type,p:a,s:'New',mine:1});o.textContent=type+' request recorded (demo).'}else o.textContent=step+' for '+a+': not connected in this demo. Nothing was sent.';step=''}};
+kinds.push('Flood or weather');
+const rep0=V.Report;V.Report=()=>rep0().replace('<button','<label><input type="checkbox" id="anon" style="width:auto"> Hide my name</label><button');
+const sf=V.Safety;V.Safety=()=>'<div class="c"><b>Data period: July to December (sample)</b><div class="m">Confidence: low. No area is guaranteed safe or dangerous.</div></div>'+sf();
+let missing=[];
+function lost(){const n=$('#mn').value.trim(),p=$('#mp').value.trim();if(!n||!p)return say('Enter a name and last seen place.');missing.unshift({n,p});go('Missing persons')}
+V['Missing persons']=()=>`<div class="c"><input id="mn" placeholder="Name of missing person" aria-label="Name"><input id="mp" placeholder="Last seen (place and date)" aria-label="Last seen"><button class="p" onclick="lost()">Submit for police verification</button></div>`+missing.map(m=>`<div class="c"><b>${esc(m.n)}</b><div class="m">${esc(m.p)} · Awaiting verification</div></div>`).join('');
+const hm=V.Home;V.Home=()=>hm()+tile('user','Missing persons',"go('Missing persons')");
+const db=V.Dashboard;V.Dashboard=()=>db()+(user.dep=='Administrator'?`<h2>Audit log</h2><div class="c m">${audit.slice(0,8).map(esc).join('<br>')||'No access recorded yet.'}</div>`:'');
+
+Object.assign(deps,{Security:['Security'],'Taxi driver':['Taxi'],Mechanic:['Breakdown'],'District admin':[]});delete deps['Transport support'];
+V.Department=()=>`<h2>Choose your role</h2><div class="g">${[['shield','Police'],['shield','Security'],['plus','Hospital'],['bell','Fire and rescue'],['car','Taxi driver'],['tool','Mechanic'],['map','District admin'],['user','Administrator']].map(r=>tile(r[0],r[1],`pickDep('${r[1]}')`)).join('')}</div>`;
+const sf2=V.Safety;V.Safety=()=>`<div class="c"><svg viewBox="0 0 300 180" width="100%" role="img" aria-label="Schematic safety map"><path d="M20 150L90 60L180 110L270 40" fill="none" stroke="var(--line)" stroke-width="8"/>${[[20,150,'green','Area 25'],[90,60,'red','Area 23'],[180,110,'amber','Kawale'],[270,40,'amber','City Centre']].map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="17" fill="var(--${p[2]})" opacity=".85"/><text x="${p[0]}" y="${p[1]+29}" text-anchor="middle" font-size="11" fill="var(--ink)">${p[3]}</text>`).join('')}<text x="130" y="55" font-size="20">🚓</text><text x="215" y="125" font-size="20">🏥</text></svg><div class="m">Schematic only, not a real map.</div><button onclick="go('Routes')">Find a safer route</button><button onclick="go('Nearby')">Police and hospitals</button></div>`+sf2();
+V.Routes=()=>'<div class="c"><b>Route A: main road</b><div class="m">Sample: 14 min, fewer recorded incidents</div></div><div class="c"><b>Route B: shortcut</b><div class="m">Sample: 9 min, passes a higher-incident area</div></div>';
+V.Nearby=()=>['Sample Police Station, Area 23','Sample Police Post, Kawale','Sample Hospital, City Centre','Sample Clinic, Area 25'].map(n=>`<div class="c">${n}</div>`).join('');
+const rq4=V.Request;V.Request=t=>t=='Taxi'?rq4(t).replace('<button class="p"','<p class="m">Estimated fare (sample): MK 5,000 to MK 7,000</p><button class="p"'):rq4(t);
+let trips=[],evid=[],patrols=[];
+function rate(n){trips.push(n);say('Demo: rating of '+n+' stars saved.')}
+function share(){say(contacts.length?'Demo: trip shared with '+contacts.length+' contact(s). No message was sent.':'Add a trusted contact first.')}
+const al=V.Alerts;V.Alerts=()=>al()+(user.r!='police'&&alerts.some(a=>a.mine&&a.t=='Taxi')?`<div class="c"><button onclick="share()">Share my trip</button><h2>Rate your driver</h2><div style="display:flex;gap:6px">${[1,2,3,4,5].map(n=>`<button onclick="rate(${n})" aria-label="${n} stars">${n}★</button>`).join('')}</div></div>`:'');
+const sd=send;send=(t,p)=>{sd(t,p);alerts[0].t0=alerts[0].t0||Date.now()};
+const s2=step2;step2=i=>{const a=alerts[i];if(a.s=='New'&&a.t0)a.wait=Math.round((Date.now()-a.t0)/1000);s2(i)};
+function addEv(){const v=$('#ev').value.trim();if(!v)return say('Describe the evidence.');evid.push(v);track('added evidence');go('Evidence')}
+function patrol(){patrols.push($('#pa').value);go('Patrols')}
+V.Evidence=()=>`<div class="c"><input id="ev" placeholder="Case reference and description" aria-label="Evidence"><label>File<input type="file"></label><button class="p" onclick="addEv()">Add evidence</button></div>`+evid.map(e=>`<div class="c">${esc(e)}</div>`).join('');
+V.Patrols=()=>`<div class="c">${pick('pa',areas,'Patrol area')}<button class="p" onclick="patrol()">Assign patrol</button></div>`+patrols.map((p,i)=>`<div class="c">Patrol ${i+1}: ${p}</div>`).join('');
+const dd=V.Dashboard;V.Dashboard=()=>{const w=alerts.filter(a=>a.wait!=null),avg=w.length?Math.round(w.reduce((n,a)=>n+a.wait,0)/w.length)+' seconds':'No data yet';
+return dd()+(user.dep=='Police'?`<div class="g">${tile('file','Evidence',"go('Evidence')")}${tile('car','Patrols',"go('Patrols')")}</div>`:'')+(user.dep=='Taxi driver'?`<div class="c">Earnings (sample)<h2>MK 24,000</h2>Rating: ${trips.length?(trips.reduce((a,b)=>a+b)/trips.length).toFixed(1):'none yet'}</div>`:'')+(user.dep=='District admin'?tile('file','Statistics',"go('Statistics')"):'')+`<div class="c">Average dispatch time<h2>${avg}</h2></div>`};
+const st2=V.Statistics;V.Statistics=()=>user.dep=='District admin'?st2().replace(/<button onclick="verify[^]*?<\/button>/g,'').replace(/<div class="c"><b>[^]*?<\/div><\/div>/g,''):st2();
+go('Login');
+</script></body></html>
