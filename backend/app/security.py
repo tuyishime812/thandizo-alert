@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import os
 import secrets
 import time
 from collections import defaultdict, deque
@@ -55,14 +56,50 @@ _buckets: dict[str, _Bucket] = defaultdict(lambda: _Bucket(deque()))
 _MAX_BUCKETS = 10000
 
 
+# Optional: comma-separated IPs to ignore as "client" (e.g. your VPS/proxy IP).
+# Set THANDIZO_BLOCKED_IPS=YOUR_VPS_IP to ensure the real phone/client IP is used.
+_BLOCKED_CLIENT_IPS = {v.strip() for v in os.getenv("THANDIZO_BLOCKED_IPS", "").split(",") if v.strip()}
+_TRUST_PROXY_HEADERS = os.getenv("THANDIZO_TRUST_PROXY_HEADERS", "1").strip().lower() in {"1", "true", "yes", "on"}
+
+
 def _client_ip(request: Request) -> str:
-    # Trust X-Forwarded-For only when behind a known proxy in production; for demo use direct client.
-    xff = request.headers.get("x-forwarded-for")
-    if xff:
-        # take first hop
-        return xff.split(",")[0].strip()[:64] or "unknown"
-    client = request.client.host if request.client else "unknown"
-    return (client or "unknown")[:64]
+    """Resolve the real client IP (phone/user), not the VPS/proxy IP."""
+    ip = ""
+    if _TRUST_PROXY_HEADERS:
+        # Prefer standard proxy headers set by real reverse proxies.
+        # X-Forwarded-For: <client>, <proxy1>, <proxy2>  -> first is the real client (phone).
+        xff = request.headers.get("x-forwarded-for")
+        if xff:
+            parts = [p.strip() for p in xff.split(",") if p.strip()]
+            # pick the first non-blocked IP (the real phone/client)
+            for p in parts:
+                if p not in _BLOCKED_CLIENT_IPS:
+                    ip = p
+                    break
+            if not ip and parts:
+                ip = parts[0]
+        if not ip:
+            real_ip = (request.headers.get("x-real-ip") or "").strip()
+            if real_ip:
+                ip = real_ip
+        if not ip:
+            cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
+            if cf_ip:
+                ip = cf_ip
+
+    if not ip:
+        ip = request.client.host if request.client else "unknown"
+    ip = (ip or "unknown")[:64]
+
+    # Never treat blocked VPS/proxy IP as the end-user identity.
+    if ip in _BLOCKED_CLIENT_IPS:
+        # Fall back to the first XFF entry that isn't blocked, else mark as unknown.
+        xff = request.headers.get("x-forwarded-for") or ""
+        for p in [x.strip() for x in xff.split(",") if x.strip()]:
+            if p not in _BLOCKED_CLIENT_IPS:
+                return p[:64]
+        return "unknown"
+    return ip
 
 
 def rate_limit(bucket: str, limit: int, window_seconds: int = 60):

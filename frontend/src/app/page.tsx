@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { useStore } from "@/lib/store";
 
 export default function LoginPage() {
@@ -172,11 +171,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <p className="small m" style={{ textAlign: "center", marginTop: 18, marginBottom: 0 }}>
-          <Link href="/staff" style={{ color: "var(--mute)", textDecoration: "underline" }}>
-            Staff sign-in
-          </Link>
-        </p>
+
       </main>
     </div>
   );
