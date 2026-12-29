@@ -23,8 +23,18 @@ function fmt(iso: string) {
   try { return new Date(iso).toLocaleString(); } catch { return iso; }
 }
 
+function aiPriority(a: Alert): { label: string; color: string } {
+  const text = `${a.type} ${a.note || ""} ${a.location || ""}`.toLowerCase();
+  const critical = ["fire", "burning", "gun", "knife", "stabbing", "bleeding", "unconscious", "trapped", "drowning", "rape", "robbery"];
+  const high = ["assault", "attack", "accident", "crash", "injured", "break-in", "burglary", "flood", "missing"];
+  if (critical.some((k) => text.includes(k))) return { label: "AI: Critical", color: "#b91c1c" };
+  if (high.some((k) => text.includes(k)) || a.type === "Ambulance" || a.type === "Fire") return { label: "AI: High", color: "#d97706" };
+  if (a.type === "Police" || a.type === "Security") return { label: "AI: Medium", color: "#2563eb" };
+  return { label: "AI: Normal", color: "#059669" };
+}
+
 export default function DashboardPage() {
-  const { user, say } = useStore();
+  const { user, say, confirm } = useStore();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
@@ -37,6 +47,7 @@ export default function DashboardPage() {
   const [newUserName, setNewUserName] = useState("");
   const [newUserDept, setNewUserDept] = useState("Police");
   const [newUserPhone, setNewUserPhone] = useState("");
+  const [newUserPassword, setNewUserPassword] = useState("");
   const [adminBusy, setAdminBusy] = useState(false);
 
   const isAdmin = user?.department === "Administrator";
@@ -60,7 +71,7 @@ export default function DashboardPage() {
         setUsers(u); setSettings(set); setAudit(au);
       }
     } catch (err: any) {
-      say(err?.message || "Failed to load dashboard.");
+      say(err?.message || "Failed to load dashboard.", "error");
     } finally {
       setLoading(false);
     }
@@ -75,7 +86,7 @@ export default function DashboardPage() {
       say(action === "dispatch" ? "Team dispatched." : "Alert resolved.");
       await load();
     } catch (err: any) {
-      say(err?.message || "Action failed.");
+      say(err?.message || "Action failed.", "error");
     } finally {
       setBusyId(null);
     }
@@ -84,20 +95,25 @@ export default function DashboardPage() {
   const addUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newUserName.trim()) { say("Enter a staff name."); return; }
+    if (newUserPassword.trim().length < 8) { say("Set a password with at least 8 characters."); return; }
     setAdminBusy(true);
     try {
-      await post("/admin/users", { name: newUserName.trim(), department: newUserDept, phone: newUserPhone.trim() });
-      setNewUserName(""); setNewUserPhone("");
+      await post("/admin/users", { name: newUserName.trim(), department: newUserDept, phone: newUserPhone.trim(), password: newUserPassword });
+      setNewUserName(""); setNewUserPhone(""); setNewUserPassword("");
       say("User added.");
       await load();
-    } catch (err: any) { say(err?.message || "Could not add user."); }
+    } catch (err: any) { say(err?.message || "Could not add user.", "error"); }
     finally { setAdminBusy(false); }
   };
 
   const toggleUser = async (id: number) => {
+    const target = users.find((u) => u.id === id);
+    const action = target?.active ? "suspend" : "restore";
+    const ok = await confirm(`Are you sure you want to ${action} ${target?.name || "this user"}? ${target?.active ? "They will be signed out immediately." : "They will be able to sign in again."}`);
+    if (!ok) return;
     setAdminBusy(true);
-    try { await post(`/admin/users/${id}/toggle`); await load(); }
-    catch (err: any) { say(err?.message || "Could not update user."); }
+    try { await post(`/admin/users/${id}/toggle`); await load(); say(`User ${action}d.`); }
+    catch (err: any) { say(err?.message || "Could not update user.", "error"); }
     finally { setAdminBusy(false); }
   };
 
@@ -106,7 +122,7 @@ export default function DashboardPage() {
     try {
       await put(`/admin/settings/${encodeURIComponent(key)}`, { value: current === "1" ? "0" : "1" });
       await load();
-    } catch (err: any) { say(err?.message || "Could not update setting."); }
+    } catch (err: any) { say(err?.message || "Could not update setting.", "error"); }
     finally { setAdminBusy(false); }
   };
 
@@ -135,7 +151,14 @@ export default function DashboardPage() {
         </p>
       </div>
 
-      {loading ? <div className="loading">Loading dashboard...</div> : (
+      {loading ? (
+        <div aria-label="Loading dashboard">
+          <div className="kpi-grid">
+            {[1,2,3,4].map((i) => <div key={i} className="c skeleton skel-card" />)}
+          </div>
+          <div className="c"><div className="skeleton skel-line" style={{width:'40%'}} /><div className="skeleton skel-line" /><div className="skeleton skel-line" /><div className="skeleton skel-line" style={{width:'70%'}} /></div>
+        </div>
+      ) : (
         <>
           <div className="kpi-grid">
             <div className="c stat">New<b>{newCount}</b></div>
@@ -171,6 +194,17 @@ export default function DashboardPage() {
             <p className="field-hint mb-0">Time from request creation to dispatch (for dispatched/resolved requests).</p>
           </div>
 
+          {isAdmin && users.length <= 1 && (
+            <div className="c" style={{ borderColor: "color-mix(in srgb, var(--blue) 30%, var(--line))" }}>
+              <h2 className="mt-0">Getting started (Admin)</h2>
+              <p className="m small">Set up your team so departments can respond quickly.</p>
+              <div className="list-item"><span className="fw-700">1.</span> Change the bootstrap admin password in <strong>Profile</strong>.</div>
+              <div className="list-item"><span className="fw-700">2.</span> Add official users for Police, Hospital, Fire, etc. below.</div>
+              <div className="list-item"><span className="fw-700">3.</span> Test a citizen alert and confirm it appears in the right department.</div>
+              <div className="list-item"><span className="fw-700">4.</span> Review audit logs and system settings.</div>
+            </div>
+          )}
+
           <h2>Quick actions</h2>
           <div className="g">
             <Link href="/alerts" className="tile-link"><Icon name="bell" /><span>View alerts</span></Link>
@@ -180,17 +214,18 @@ export default function DashboardPage() {
             {isPolice && <Link href="/evidence" className="tile-link"><Icon name="file" /><span>Evidence</span></Link>}
             {isPolice && <Link href="/patrols" className="tile-link"><Icon name="car" /><span>Patrols</span></Link>}
             {isDistrict && <Link href="/statistics" className="tile-link"><Icon name="file" /><span>Statistics</span></Link>}
-            <Link href="/department" className="tile-link"><Icon name="shield" /><span>Switch department</span></Link>
           </div>
 
           <h2>Incoming requests</h2>
           {mine.length === 0 && <div className="c empty"><p className="fw-700">No requests for your department.</p></div>}
-          {mine.slice(0, 10).map((a) => (
+          {mine.slice(0, 10).map((a) => {
+            const pr = aiPriority(a);
+            return (
             <div className="c" key={a.id}>
               <div className="status-line">
                 <div>
                   <span className={`tag ${a.status.toLowerCase()}`}>{a.status}</span>
-                  <div className="fw-700">{a.type}</div>
+                  <div className="fw-700">{a.type} <span className="chip" style={{ marginLeft: 6, color: pr.color, borderColor: pr.color }}>{pr.label}</span></div>
                   <div className="meta">{a.ref} · {a.location} · {fmt(a.created_at)}</div>
                 </div>
               </div>
@@ -206,7 +241,8 @@ export default function DashboardPage() {
                 </button>
               )}
             </div>
-          ))}
+            );
+          })}
           {mine.length > 10 && <Link href="/alerts" className="btn-secondary" style={{ display: "block", textAlign: "center", padding: 13, borderRadius: 14, textDecoration: "none", marginTop: 8 }}>View all requests</Link>}
 
           {isTaxi && (
@@ -247,6 +283,9 @@ export default function DashboardPage() {
                 <select id="ud" value={newUserDept} onChange={(e) => setNewUserDept(e.target.value)}>
                   {["Police","Security","Hospital","Fire and rescue","Taxi driver","Mechanic","District admin","Administrator"].map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
+                <label htmlFor="upw">Temporary password</label>
+                <input id="upw" type="password" value={newUserPassword} onChange={(e) => setNewUserPassword(e.target.value)} placeholder="Min 8 characters" autoComplete="new-password" />
+                <p className="field-hint">Share the password securely and require the user to change it in production (password rotation/OTP recommended).</p>
                 <button type="submit" className="p mt-16" disabled={adminBusy}>{adminBusy ? "Saving..." : "Add user"}</button>
               </form>
 

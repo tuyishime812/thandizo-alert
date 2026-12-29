@@ -1,10 +1,15 @@
 from datetime import datetime
+import secrets
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-from ..database import get_db
+
+from ..database import get_db, utcnow
 from ..models import Alert, User, AuditLog
 from ..schemas import AlertCreate, AlertOut, AlertStatusUpdate
 from ..auth import get_current_user, require_official
+from ..security import rate_limit
+from ..config import RATE_LIMIT_WRITE_PER_MIN
 
 router = APIRouter(prefix="/alerts", tags=["alerts"])
 
@@ -19,33 +24,41 @@ DEPT_TYPES = {
     "District admin": {"Police", "Security", "Ambulance", "Fire", "Taxi", "Breakdown"},
 }
 
+ALLOWED_ALERT_TYPES = {"Police", "Security", "Ambulance", "Fire", "Taxi", "Breakdown"}
 
-def _next_ref(db: Session) -> str:
-    last = db.query(Alert).order_by(Alert.id.desc()).first()
-    n = 1001 if not last else 1000 + last.id + 1
-    # ensure uniqueness
-    ref = f"TA-{n}"
-    while db.query(Alert).filter(Alert.ref == ref).first():
-        n += 1
-        ref = f"TA-{n}"
-    return ref
+
+def _next_ref() -> str:
+    # Collision-resistant enough for demo; DB unique constraint enforces correctness.
+    return f"TA-{utcnow().strftime('%y%m%d')}-{secrets.token_hex(3).upper()}"
 
 
 def _visible_for(user: User):
     if user.role == "citizen":
-        return None  # handled separately
+        return None
     return DEPT_TYPES.get(user.department, set())
 
 
 @router.post("", response_model=AlertOut)
-def create_alert(payload: AlertCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def create_alert(
+    payload: AlertCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    _rl: None = Depends(rate_limit("alert_create", RATE_LIMIT_WRITE_PER_MIN, 60)),
+):
+    alert_type = payload.type.strip()
+    location = payload.location.strip()
+    if alert_type not in ALLOWED_ALERT_TYPES:
+        raise HTTPException(status_code=400, detail="Invalid alert type")
+    if not location:
+        raise HTTPException(status_code=400, detail="Location is required")
+
     # basic duplicate guard: same user, same type/location, still New
     existing = (
         db.query(Alert)
         .filter(
             Alert.user_id == user.id,
-            Alert.type == payload.type,
-            Alert.location == payload.location,
+            Alert.type == alert_type,
+            Alert.location == location,
             Alert.status == "New",
         )
         .first()
@@ -53,10 +66,15 @@ def create_alert(payload: AlertCreate, db: Session = Depends(get_db), user: User
     if existing:
         return existing
 
+    # ensure unique ref
+    ref = _next_ref()
+    while db.query(Alert).filter(Alert.ref == ref).first():
+        ref = _next_ref()
+
     alert = Alert(
-        ref=_next_ref(db),
-        type=payload.type.strip(),
-        location=payload.location.strip(),
+        ref=ref,
+        type=alert_type,
+        location=location,
         status="New",
         note=payload.note.strip(),
         reporter_name=user.name,
@@ -64,6 +82,7 @@ def create_alert(payload: AlertCreate, db: Session = Depends(get_db), user: User
         user_id=user.id,
     )
     db.add(alert)
+    db.add(AuditLog(actor=user.name, department=user.department or "Citizen", action=f"created alert {alert.ref} ({alert.type})"))
     db.commit()
     db.refresh(alert)
     return alert
@@ -102,18 +121,17 @@ def update_status(
         if alert.status != "New":
             raise HTTPException(status_code=400, detail="Only new alerts can be dispatched")
         alert.status = "Dispatched"
-        alert.dispatched_at = datetime.utcnow()
+        alert.dispatched_at = utcnow()
         if alert.created_at:
-            alert.wait_seconds = int((alert.dispatched_at - alert.created_at).total_seconds())
+            alert.wait_seconds = max(0, int((alert.dispatched_at - alert.created_at).total_seconds()))
         action = f"dispatched {alert.ref}"
     elif new_status == "Resolved":
         if alert.status != "Dispatched":
             raise HTTPException(status_code=400, detail="Only dispatched alerts can be resolved")
         alert.status = "Resolved"
-        alert.resolved_at = datetime.utcnow()
+        alert.resolved_at = utcnow()
         action = f"resolved {alert.ref}"
     elif new_status == "Cancelled":
-        # citizens can cancel their own via separate logic; officials can also cancel
         if alert.status != "New":
             raise HTTPException(status_code=400, detail="Only new alerts can be cancelled")
         alert.status = "Cancelled"
@@ -134,9 +152,15 @@ def cancel_alert(alert_id: int, db: Session = Depends(get_db), user: User = Depe
         raise HTTPException(status_code=404, detail="Alert not found")
     if user.role != "official" and alert.user_id != user.id:
         raise HTTPException(status_code=403, detail="You can only cancel your own alerts")
+    # Officials should only cancel alerts in their scope (admin can cancel any)
+    if user.role == "official":
+        allowed = DEPT_TYPES.get(user.department, set())
+        if user.department != "Administrator" and alert.type not in allowed:
+            raise HTTPException(status_code=403, detail="Not allowed to manage this alert type")
     if alert.status != "New":
         raise HTTPException(status_code=400, detail="Only new alerts can be cancelled")
     alert.status = "Cancelled"
+    db.add(AuditLog(actor=user.name, department=user.department or "Citizen", action=f"cancelled {alert.ref}"))
     db.commit()
     db.refresh(alert)
     return alert

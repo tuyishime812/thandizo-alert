@@ -19,6 +19,31 @@ export function setToken(token: string | null) {
   else localStorage.removeItem("ta_token");
 }
 
+function formatApiError(data: any, status: number): string {
+  const detail = data && typeof data === "object" ? (data.detail ?? data.message) : null;
+
+  // FastAPI/Pydantic validation errors: { detail: [{loc, msg, type}, ...] }
+  if (Array.isArray(detail)) {
+    const parts = detail
+      .map((d) => {
+        if (typeof d === "string") return d;
+        if (d && typeof d === "object") {
+          const loc = Array.isArray(d.loc) ? d.loc.filter((x: any) => x !== "body" && x !== "query" && x !== "path").join(".") : "";
+          const msg = typeof d.msg === "string" ? d.msg : "";
+          if (loc && msg) return `${loc}: ${msg}`;
+          return msg || "";
+        }
+        return "";
+      })
+      .filter(Boolean);
+    if (parts.length) return parts.join(". ");
+  }
+
+  if (typeof detail === "string" && detail.trim()) return detail;
+  if (typeof data === "string" && data.trim()) return data;
+  return `Request failed (${status})`;
+}
+
 export async function api<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getToken();
   const headers: Record<string, string> = {
@@ -27,7 +52,12 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   };
   if (token) headers["Authorization"] = `Bearer ${token}`;
 
-  const res = await fetch(`${BASE}${path}`, { ...options, headers });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, { ...options, headers });
+  } catch {
+    throw new ApiError(0, "Cannot connect to the server. Please make sure the Thandizo backend is running and try again.");
+  }
   if (res.status === 204) return undefined as T;
 
   const text = await res.text();
@@ -39,15 +69,17 @@ export async function api<T>(path: string, options: RequestInit = {}): Promise<T
   }
 
   if (!res.ok) {
-    const msg =
-      (data && typeof data === "object" && (data.detail || data.message)) ||
-      `Request failed (${res.status})`;
-    if (res.status === 401 && typeof window !== "undefined") {
-      // stale session
+    const msg = formatApiError(data, res.status);
+    // Only clear session on 401 for authenticated requests (not the login attempt itself).
+    const isAuthLogin = path === "/auth/login";
+    if (res.status === 401 && !isAuthLogin && typeof window !== "undefined") {
       localStorage.removeItem("ta_token");
       localStorage.removeItem("ta_user");
+      if (window.location.pathname !== "/") {
+        window.location.href = "/";
+      }
     }
-    throw new ApiError(res.status, String(msg));
+    throw new ApiError(res.status, msg);
   }
   return data as T;
 }

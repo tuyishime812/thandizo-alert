@@ -35,6 +35,8 @@ export default function RequestPage() {
   const [provider, setProvider] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiResult, setAiResult] = useState<{ urgency: string; urgency_score: number; recommended_action: string; rationale: string; disclaimer: string } | null>(null);
 
   const onGps = () => {
     if (!navigator.geolocation) {
@@ -47,6 +49,24 @@ export default function RequestPage() {
       () => setGps("Could not get GPS location. Please select your area manually."),
       { enableHighAccuracy: true, timeout: 10000 }
     );
+  };
+
+  const assessUrgency = async () => {
+    const text = [note, type === "Police" ? category : "", type === "Breakdown" ? problem : "", landmark, destination].filter(Boolean).join(". ");
+    if (!text.trim()) { say("Add some details first so AI can assess urgency."); return; }
+    setAiBusy(true);
+    try {
+      const res = await post<{ urgency: string; urgency_score: number; recommended_action: string; rationale: string; disclaimer: string }>("/ai/triage", {
+        text,
+        kind: type,
+        area: location,
+      });
+      setAiResult(res);
+    } catch (err: any) {
+      say(err?.message || "AI assessment failed.");
+    } finally {
+      setAiBusy(false);
+    }
   };
 
   const onSubmit = async (e: React.FormEvent) => {
@@ -179,6 +199,19 @@ export default function RequestPage() {
           placeholder="Describe what is happening, number of people involved, or any useful details."
           maxLength={1000}
         />
+
+        <button type="button" className="btn-secondary mt-8" onClick={assessUrgency} disabled={aiBusy}>
+          {aiBusy ? "Assessing..." : "Assess urgency with AI"}
+        </button>
+
+        {aiResult && (
+          <div className="notice-box" style={{ marginTop: 12 }}>
+            <strong>AI urgency assessment: {aiResult.urgency}</strong> <span className="small m">({aiResult.urgency_score}/100)</span>
+            <p className="small" style={{ marginTop: 6, marginBottom: 4 }}>{aiResult.rationale}</p>
+            <p className="small" style={{ marginTop: 0, marginBottom: 4 }}><strong>Recommended action:</strong> {aiResult.recommended_action}</p>
+            <p className="field-hint mb-0">{aiResult.disclaimer}</p>
+          </div>
+        )}
 
         {error && <p className="error-text" role="alert">{error}</p>}
 

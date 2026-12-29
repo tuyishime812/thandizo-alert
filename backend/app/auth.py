@@ -1,12 +1,8 @@
-import secrets
 from fastapi import Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
-from .database import get_db
+
+from .database import get_db, utcnow
 from .models import User
-
-
-def new_token() -> str:
-    return secrets.token_urlsafe(32)
 
 
 def get_current_user(
@@ -18,9 +14,18 @@ def get_current_user(
     token = authorization.split(" ", 1)[1].strip()
     if not token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")
+
     user = db.query(User).filter(User.token == token, User.active == True).first()  # noqa: E712
     if not user:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired session")
+
+    if user.token_expires_at and user.token_expires_at < utcnow():
+        # expire stale token
+        user.token = ""
+        user.token_expires_at = None
+        db.commit()
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Session expired. Please sign in again.")
+
     return user
 
 

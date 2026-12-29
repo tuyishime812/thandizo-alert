@@ -1,7 +1,7 @@
 from datetime import datetime
-from sqlalchemy import String, Integer, Boolean, DateTime, Text, ForeignKey, Float
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from .database import Base
+from sqlalchemy import String, Integer, Boolean, DateTime, Text, ForeignKey
+from sqlalchemy.orm import Mapped, mapped_column
+from .database import Base, utcnow
 
 
 class User(Base):
@@ -10,12 +10,13 @@ class User(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     name: Mapped[str] = mapped_column(String(120))
     phone: Mapped[str] = mapped_column(String(40), default="")
-    role: Mapped[str] = mapped_column(String(30))  # citizen | police | admin
-    department: Mapped[str] = mapped_column(String(60), default="")  # for police/admin
-    pin_hash: Mapped[str] = mapped_column(String(256), default="")  # optional
+    role: Mapped[str] = mapped_column(String(30))  # citizen | official
+    department: Mapped[str] = mapped_column(String(60), default="")  # for officials
+    password_hash: Mapped[str] = mapped_column(String(256), default="")  # required for officials
     active: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
-    token: Mapped[str] = mapped_column(String(128), default="", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    token: Mapped[str] = mapped_column(String(256), default="", index=True)
+    token_expires_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
 
 
 class Alert(Base):
@@ -30,7 +31,7 @@ class Alert(Base):
     reporter_name: Mapped[str] = mapped_column(String(120), default="")
     reporter_phone: Mapped[str] = mapped_column(String(40), default="")
     user_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("users.id"), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     dispatched_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     wait_seconds: Mapped[int | None] = mapped_column(Integer, nullable=True)
@@ -46,7 +47,7 @@ class Report(Base):
     anonymous: Mapped[bool] = mapped_column(Boolean, default=False)
     verified: Mapped[bool] = mapped_column(Boolean, default=False)
     reporter_name: Mapped[str] = mapped_column(String(120), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Record(Base):
@@ -77,7 +78,7 @@ class Record(Base):
     incident_location: Mapped[str] = mapped_column(String(120), default="")
     investigating_officer: Mapped[str] = mapped_column(String(120), default="")
     court_outcome: Mapped[str] = mapped_column(String(120), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Notice(Base):
@@ -86,7 +87,7 @@ class Notice(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     message: Mapped[str] = mapped_column(Text)
     author: Mapped[str] = mapped_column(String(120), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class MissingPerson(Base):
@@ -97,7 +98,7 @@ class MissingPerson(Base):
     last_seen: Mapped[str] = mapped_column(String(300))
     status: Mapped[str] = mapped_column(String(40), default="Awaiting verification")
     reporter_name: Mapped[str] = mapped_column(String(120), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Contact(Base):
@@ -116,7 +117,7 @@ class Evidence(Base):
     description: Mapped[str] = mapped_column(Text)
     filename: Mapped[str] = mapped_column(String(255), default="")
     added_by: Mapped[str] = mapped_column(String(120), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Patrol(Base):
@@ -125,7 +126,7 @@ class Patrol(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     area: Mapped[str] = mapped_column(String(120))
     assigned_by: Mapped[str] = mapped_column(String(120), default="")
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class AuditLog(Base):
@@ -135,7 +136,7 @@ class AuditLog(Base):
     actor: Mapped[str] = mapped_column(String(120))
     department: Mapped[str] = mapped_column(String(60), default="")
     action: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Setting(Base):
@@ -151,4 +152,4 @@ class TripRating(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     alert_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("alerts.id"), nullable=True)
     stars: Mapped[int] = mapped_column(Integer)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

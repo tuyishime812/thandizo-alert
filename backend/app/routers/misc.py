@@ -1,12 +1,16 @@
+import os
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
 from ..database import get_db
 from ..models import Notice, MissingPerson, Contact, Evidence, Patrol, AuditLog, User
 from ..schemas import (
-    NoticeCreate, NoticeOut, MissingCreate, MissingOut,
+    NoticeCreate, NoticeOut, MissingCreate, MissingOut, MissingStatusUpdate,
     ContactCreate, ContactOut, EvidenceCreate, EvidenceOut, PatrolCreate, PatrolOut,
 )
 from ..auth import get_current_user, require_official
+from ..security import rate_limit
+from ..config import RATE_LIMIT_WRITE_PER_MIN
 
 router = APIRouter(tags=["misc"])
 
@@ -18,15 +22,27 @@ def list_notices(db: Session = Depends(get_db), user: User = Depends(get_current
 
 
 @router.post("/notices", response_model=NoticeOut)
-def create_notice(payload: NoticeCreate, db: Session = Depends(get_db), user: User = Depends(require_official)):
+def create_notice(
+    payload: NoticeCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(require_official),
+    _rl: None = Depends(rate_limit("notice_create", RATE_LIMIT_WRITE_PER_MIN, 60)),
+):
     if user.department not in ("Police", "Administrator"):
         raise HTTPException(status_code=403, detail="Only police or administrators can post notices")
     notice = Notice(message=payload.message.strip(), author=user.name)
     db.add(notice)
+    db.add(AuditLog(actor=user.name, department=user.department, action="posted community notice"))
     db.commit()
     db.refresh(notice)
     return notice
 
+
+# --- Evidence (police) ---
+def _police_only(user: User = Depends(require_official)) -> User:
+    if user.department not in ("Police", "Administrator"):
+        raise HTTPException(status_code=403, detail="Police access required")
+    return user
 
 # --- Missing persons ---
 @router.get("/missing", response_model=list[MissingOut])
@@ -35,9 +51,27 @@ def list_missing(db: Session = Depends(get_db), user: User = Depends(get_current
 
 
 @router.post("/missing", response_model=MissingOut)
-def create_missing(payload: MissingCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def create_missing(
+    payload: MissingCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+    _rl: None = Depends(rate_limit("missing_create", RATE_LIMIT_WRITE_PER_MIN, 60)),
+):
     item = MissingPerson(name=payload.name.strip(), last_seen=payload.last_seen.strip(), reporter_name=user.name)
     db.add(item)
+    db.add(AuditLog(actor=user.name, department=user.department or "Citizen", action=f"reported missing person: {item.name[:60]}"))
+    db.commit()
+    db.refresh(item)
+    return item
+
+
+@router.patch("/missing/{missing_id}/status", response_model=MissingOut)
+def update_missing_status(missing_id: int, payload: MissingStatusUpdate, db: Session = Depends(get_db), user: User = Depends(_police_only)):
+    item = db.query(MissingPerson).filter(MissingPerson.id == missing_id).first()
+    if not item:
+        raise HTTPException(status_code=404, detail="Missing person record not found")
+    item.status = payload.status
+    db.add(AuditLog(actor=user.name, department=user.department, action=f"updated missing person #{item.id} status to {item.status}"))
     db.commit()
     db.refresh(item)
     return item
@@ -68,11 +102,12 @@ def delete_contact(contact_id: int, db: Session = Depends(get_db), user: User = 
     return {"ok": True}
 
 
-# --- Evidence (police) ---
-def _police_only(user: User = Depends(require_official)) -> User:
-    if user.department not in ("Police", "Administrator"):
-        raise HTTPException(status_code=403, detail="Police access required")
-    return user
+
+def _safe_filename(name: str) -> str:
+    name = (name or "").strip().replace("\\", "/").split("/")[-1]
+    # allow only simple safe chars
+    cleaned = "".join(ch for ch in name if ch.isalnum() or ch in ("-", "_", ".", " ")).strip()
+    return cleaned[:120]
 
 
 @router.get("/evidence", response_model=list[EvidenceOut])
@@ -82,7 +117,8 @@ def list_evidence(db: Session = Depends(get_db), user: User = Depends(_police_on
 
 @router.post("/evidence", response_model=EvidenceOut)
 def create_evidence(payload: EvidenceCreate, db: Session = Depends(get_db), user: User = Depends(_police_only)):
-    ev = Evidence(description=payload.description.strip(), filename=payload.filename.strip(), added_by=user.name)
+    filename = _safe_filename(payload.filename)
+    ev = Evidence(description=payload.description.strip(), filename=filename, added_by=user.name)
     db.add(ev)
     db.add(AuditLog(actor=user.name, department=user.department, action=f"added evidence: {payload.description[:60]}"))
     db.commit()

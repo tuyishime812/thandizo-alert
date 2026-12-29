@@ -1,14 +1,16 @@
 from datetime import datetime
-from pydantic import BaseModel, Field
 from typing import Optional, List
+
+from pydantic import BaseModel, Field, ConfigDict
 
 
 # --- Auth ---
 class LoginRequest(BaseModel):
-    name: str = Field(min_length=1, max_length=120)
+    name: str = Field(default="", max_length=120)
     phone: str = Field(default="", max_length=40)
     role: str = Field(pattern="^(citizen|official)$")
     department: str = Field(default="", max_length=60)
+    password: str = Field(default="", max_length=128)  # required for officials
 
 
 class UserOut(BaseModel):
@@ -19,13 +21,17 @@ class UserOut(BaseModel):
     department: str
     active: bool
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class LoginResponse(BaseModel):
     token: str
     user: UserOut
+
+
+class PasswordChangeRequest(BaseModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=8, max_length=128)
 
 
 # --- Alerts ---
@@ -50,8 +56,7 @@ class AlertOut(BaseModel):
     resolved_at: Optional[datetime] = None
     wait_seconds: Optional[int] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class AlertStatusUpdate(BaseModel):
@@ -76,44 +81,42 @@ class ReportOut(BaseModel):
     reporter_name: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # --- Records ---
 class RecordCreate(BaseModel):
     case_number: str = Field(min_length=1, max_length=60)
     full_name: str = Field(min_length=1, max_length=200)
-    status: str = "Suspect"
-    offence: str = ""
-    other_names: str = ""
-    gender: str = ""
-    date_of_birth: str = ""
-    place_of_birth: str = ""
-    national_id: str = ""
-    village: str = ""
-    traditional_authority: str = ""
-    district: str = ""
-    current_residence: str = ""
-    father_name: str = ""
-    father_phone: str = ""
-    mother_name: str = ""
-    mother_phone: str = ""
-    relatives: str = ""
-    next_of_kin: str = ""
-    relationship: str = ""
-    incident_date: str = ""
-    incident_location: str = ""
-    investigating_officer: str = ""
-    court_outcome: str = ""
+    status: str = Field(default="Suspect", max_length=60)
+    offence: str = Field(default="", max_length=200)
+    other_names: str = Field(default="", max_length=200)
+    gender: str = Field(default="", max_length=30)
+    date_of_birth: str = Field(default="", max_length=40)
+    place_of_birth: str = Field(default="", max_length=120)
+    national_id: str = Field(default="", max_length=80)
+    village: str = Field(default="", max_length=120)
+    traditional_authority: str = Field(default="", max_length=120)
+    district: str = Field(default="", max_length=120)
+    current_residence: str = Field(default="", max_length=200)
+    father_name: str = Field(default="", max_length=120)
+    father_phone: str = Field(default="", max_length=40)
+    mother_name: str = Field(default="", max_length=120)
+    mother_phone: str = Field(default="", max_length=40)
+    relatives: str = Field(default="", max_length=2000)
+    next_of_kin: str = Field(default="", max_length=120)
+    relationship: str = Field(default="", max_length=80)
+    incident_date: str = Field(default="", max_length=40)
+    incident_location: str = Field(default="", max_length=120)
+    investigating_officer: str = Field(default="", max_length=120)
+    court_outcome: str = Field(default="", max_length=120)
 
 
 class RecordOut(RecordCreate):
     id: int
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # --- Notices ---
@@ -127,8 +130,7 @@ class NoticeOut(BaseModel):
     author: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # --- Missing ---
@@ -145,8 +147,11 @@ class MissingOut(BaseModel):
     reporter_name: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
+
+
+class MissingStatusUpdate(BaseModel):
+    status: str = Field(pattern="^(Awaiting verification|Verified|Found|Closed)$")
 
 
 # --- Contacts ---
@@ -160,14 +165,13 @@ class ContactOut(BaseModel):
     name: str
     phone: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # --- Evidence / Patrol ---
 class EvidenceCreate(BaseModel):
     description: str = Field(min_length=1, max_length=2000)
-    filename: str = ""
+    filename: str = Field(default="", max_length=255)
 
 
 class EvidenceOut(BaseModel):
@@ -177,8 +181,7 @@ class EvidenceOut(BaseModel):
     added_by: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class PatrolCreate(BaseModel):
@@ -191,15 +194,15 @@ class PatrolOut(BaseModel):
     assigned_by: str
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # --- Admin ---
 class UserCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     department: str = Field(min_length=1, max_length=60)
-    phone: str = ""
+    phone: str = Field(default="", max_length=40)
+    password: str = Field(min_length=8, max_length=128)
 
 
 class UserToggle(BaseModel):
@@ -210,12 +213,11 @@ class SettingOut(BaseModel):
     key: str
     value: str
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class SettingUpdate(BaseModel):
-    value: str
+    value: str = Field(min_length=1, max_length=40)
 
 
 # --- Stats ---

@@ -2,7 +2,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func
-from ..database import get_db
+from ..database import get_db, utcnow
 from ..models import Alert, Report, User
 from ..schemas import StatsOut
 from ..auth import require_official
@@ -47,7 +47,7 @@ def get_stats(db: Session = Depends(get_db), user: User = Depends(require_offici
         by_area[r.area] = by_area.get(r.area, 0) + 1
 
     # simple 6-month trend (sample-style but based on real data counts by month)
-    now = datetime.utcnow()
+    now = utcnow()
     months = []
     for i in range(5, -1, -1):
         # approximate month windows

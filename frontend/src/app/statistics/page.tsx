@@ -7,10 +7,19 @@ import { useStore } from "@/lib/store";
 import { get, post } from "@/lib/api";
 import type { Report, Stats } from "@/lib/types";
 
+type Insights = {
+  top_hotspots: { area: string; count: number; urgent_signals: number }[];
+  top_report_types: { kind: string; count: number }[];
+  risk_flags: { area: string; risk_level: string; score: number }[];
+  summary: string;
+  disclaimer: string;
+};
+
 export default function StatisticsPage() {
   const { user, say } = useStore();
   const [reports, setReports] = useState<Report[]>([]);
   const [stats, setStats] = useState<Stats | null>(null);
+  const [insights, setInsights] = useState<Insights | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<number | null>(null);
 
@@ -25,6 +34,12 @@ export default function StatisticsPage() {
       const [r, s] = await Promise.all([get<Report[]>("/reports"), get<Stats>("/stats")]);
       setReports(r);
       setStats(s);
+      try {
+        const ai = await get<Insights>("/ai/insights");
+        setInsights(ai);
+      } catch {
+        // AI insights are optional; don't block page
+      }
     } catch (err: any) {
       say(err?.message || "Failed to load statistics.");
     } finally {
@@ -50,12 +65,49 @@ export default function StatisticsPage() {
   const maxKind = Math.max(1, ...(stats?.reports_by_kind.map((k) => k.count) || [1]));
   const maxMonth = Math.max(1, ...(stats?.monthly_trend.map((m) => m.count) || [1]));
 
+  const riskColor = (level: string) => (level === "High" ? "#b91c1c" : level === "Medium" ? "#d97706" : "#059669");
+
   return (
     <AppShell title="Statistics" subtitle="Incident reports and trends (aggregated).">
       <BackButton fallback="/dashboard" label="Back" />
 
-      {loading ? <div className="loading">Loading statistics...</div> : (
+      {loading ? (
+        <div aria-label="Loading statistics">
+          <div className="c skeleton skel-card" />
+          <div className="c skeleton skel-card" />
+          <div className="c"><div className="skeleton skel-line" style={{width:'50%'}} /><div className="skeleton skel-line" /><div className="skeleton skel-line" style={{width:'70%'}} /></div>
+        </div>
+      ) : (
         <>
+          {insights && (
+            <div className="c">
+              <h2 className="mt-0">AI insights (decision support)</h2>
+              <p className="small">{insights.summary}</p>
+
+              {insights.risk_flags.length > 0 && (
+                <>
+                  <h3 style={{ marginTop: 10 }}>Area risk signals</h3>
+                  {insights.risk_flags.map((r) => (
+                    <div key={r.area} className="list-item" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10 }}>
+                      <div>
+                        <div className="fw-700">{r.area}</div>
+                        <div className="meta">Activity score: {r.score} · Urgent signals: {insights.top_hotspots.find(h => h.area === r.area)?.urgent_signals ?? 0}</div>
+                      </div>
+                      <span className="chip" style={{ color: riskColor(r.risk_level), borderColor: riskColor(r.risk_level) }}>{r.risk_level} risk</span>
+                    </div>
+                  ))}
+                </>
+              )}
+
+              {insights.top_report_types.length > 0 && (
+                <p className="field-hint" style={{ marginTop: 10, marginBottom: 0 }}>
+                  Top types: {insights.top_report_types.map((t) => `${t.kind} (${t.count})`).join(", ")}
+                </p>
+              )}
+              <p className="field-hint mb-0" style={{ marginTop: 8 }}>{insights.disclaimer}</p>
+            </div>
+          )}
+
           <div className="c">
             <h2 className="mt-0">6-month report trend</h2>
             {stats && stats.monthly_trend.length > 0 ? (

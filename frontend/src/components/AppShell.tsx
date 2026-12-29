@@ -57,7 +57,7 @@ export default function AppShell({
   children: React.ReactNode;
   showNav?: boolean;
 }) {
-  const { user, message } = useStore();
+  const { user, message, messageTone } = useStore();
   const pathname = usePathname();
   const nav = showNav ? getNav(user) : [];
 
@@ -74,7 +74,7 @@ export default function AppShell({
       </header>
 
       {message && (
-        <div id="msg" className="c msg-banner" role="status" aria-live="polite">
+        <div id="msg" className={`c msg-banner ${messageTone === "error" ? "msg-error" : messageTone === "info" ? "msg-info" : "msg-success"}`} role="status" aria-live="polite">
           {message}
         </div>
       )}

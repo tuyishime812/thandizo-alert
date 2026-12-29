@@ -1,9 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
+
 from ..database import get_db
 from ..models import User, Setting, AuditLog
 from ..schemas import UserOut, UserCreate, SettingOut, SettingUpdate
-from ..auth import get_current_user, require_official
+from ..auth import require_official
+from ..config import ALLOWED_DEPARTMENTS
+from ..security import hash_password
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -21,8 +24,36 @@ def list_users(db: Session = Depends(get_db), user: User = Depends(_admin_only))
 
 @router.post("/users", response_model=UserOut)
 def create_user(payload: UserCreate, db: Session = Depends(get_db), user: User = Depends(_admin_only)):
-    # create an official user record (they will log in with name+phone; token issued at login)
-    u = User(name=payload.name.strip(), phone=payload.phone.strip(), role="official", department=payload.department.strip(), active=True)
+    name = payload.name.strip()
+    phone = payload.phone.strip()
+    department = payload.department.strip()
+
+    if department not in ALLOWED_DEPARTMENTS:
+        raise HTTPException(status_code=400, detail="Invalid department")
+    if not name:
+        raise HTTPException(status_code=400, detail="Name is required")
+
+    # Prevent duplicate official identity for same name+department+phone
+    q = db.query(User).filter(User.role == "official", User.name == name, User.department == department)
+    if phone:
+        q = q.filter(User.phone == phone)
+    existing = q.first()
+    if existing:
+        raise HTTPException(status_code=409, detail="An official account with this name/department already exists")
+
+    try:
+        pwd_hash = hash_password(payload.password)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    u = User(
+        name=name,
+        phone=phone,
+        role="official",
+        department=department,
+        password_hash=pwd_hash,
+        active=True,
+    )
     db.add(u)
     db.add(AuditLog(actor=user.name, department=user.department, action=f"added user {u.name} ({u.department})"))
     db.commit()
@@ -38,9 +69,9 @@ def toggle_user(user_id: int, db: Session = Depends(get_db), user: User = Depend
     if target.id == user.id:
         raise HTTPException(status_code=400, detail="You cannot suspend your own account")
     target.active = not target.active
-    # invalidate token when suspended
-    if not target.active:
-        target.token = ""
+    # invalidate token when suspended or restored (force re-login)
+    target.token = ""
+    target.token_expires_at = None
     db.add(AuditLog(actor=user.name, department=user.department, action=f"{'restored' if target.active else 'suspended'} user {target.name}"))
     db.commit()
     db.refresh(target)
@@ -57,7 +88,7 @@ def update_setting(key: str, payload: SettingUpdate, db: Session = Depends(get_d
     setting = db.query(Setting).filter(Setting.key == key).first()
     if not setting:
         raise HTTPException(status_code=404, detail="Setting not found")
-    setting.value = "1" if payload.value in ("1", "true", "True", "on") else "0"
+    setting.value = "1" if str(payload.value).lower() in ("1", "true", "on", "yes") else "0"
     db.add(AuditLog(actor=user.name, department=user.department, action=f"set {key} to {'On' if setting.value == '1' else 'Off'}"))
     db.commit()
     db.refresh(setting)
@@ -66,7 +97,7 @@ def update_setting(key: str, payload: SettingUpdate, db: Session = Depends(get_d
 
 @router.get("/audit")
 def list_audit(db: Session = Depends(get_db), user: User = Depends(_admin_only)):
-    logs = db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(100).all()
+    logs = db.query(AuditLog).order_by(AuditLog.created_at.desc()).limit(200).all()
     return [
         {
             "id": l.id,
